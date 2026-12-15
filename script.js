@@ -179,6 +179,15 @@
     }, 2500);
   });
 
+  document.querySelectorAll('a[href^="mailto:"]').forEach((link) => {
+    link.addEventListener('click', () => {
+      const email = link.getAttribute('href').replace(/^mailto:/i, '').split('?')[0];
+      if (!email) return;
+      navigator.clipboard?.writeText(email).catch(() => {});
+      showToast(`Email copied: ${email}`);
+    });
+  });
+
   const year = document.getElementById('year');
   if (year) year.textContent = new Date().getFullYear();
 
