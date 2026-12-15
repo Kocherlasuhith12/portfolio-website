@@ -95,24 +95,116 @@
       gsap.ticker.lagSmoothing(0);
     }
 
-    const heroReveals = [...document.querySelectorAll('.hero .reveal')];
-    const scrollReveals = [...reveals].filter((el) => !el.closest('.hero'));
-
-    gsap.set(reveals, { opacity: 0, y: 24 });
-
-    if (heroReveals.length) {
-      gsap.to(heroReveals, {
-        opacity: 1,
-        y: 0,
-        duration: 0.8,
-        stagger: 0.08,
-        ease: 'power3.out',
-        clearProps: 'transform',
-        onComplete: () => heroReveals.forEach((el) => el.classList.add('visible'))
+    // Top scroll progress bar
+    const progressBar = document.getElementById('scroll-progress');
+    if (progressBar) {
+      gsap.to(progressBar, {
+        scaleX: 1,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: document.documentElement,
+          start: 'top top',
+          end: 'bottom bottom',
+          scrub: 0.25
+        }
       });
     }
 
-    scrollReveals.forEach((el) => {
+    // Subtle parallax on ambient blobs & side rails
+    document.querySelectorAll('.bg-blobs .blob').forEach((blob, index) => {
+      gsap.to(blob, {
+        y: (index % 2 === 0 ? -1 : 1) * 90,
+        x: (index % 2 === 0 ? 1 : -1) * 35,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: document.body,
+          start: 'top top',
+          end: 'bottom bottom',
+          scrub: 1.2
+        }
+      });
+    });
+
+    gsap.to('.side-text-left', {
+      y: -60,
+      ease: 'none',
+      scrollTrigger: { trigger: document.body, start: 'top top', end: 'bottom bottom', scrub: 1 }
+    });
+    gsap.to('.side-text-right', {
+      y: 60,
+      ease: 'none',
+      scrollTrigger: { trigger: document.body, start: 'top top', end: 'bottom bottom', scrub: 1 }
+    });
+
+    // Hero entrance choreography
+    const heroCopyReveals = [...document.querySelectorAll('.hero-copy .reveal')];
+    const heroAside = document.querySelector('.hero-aside.reveal');
+    const batchTargets = new Set([
+      ...heroCopyReveals,
+      ...(heroAside ? [heroAside] : []),
+      ...document.querySelectorAll('.overview-card.reveal, .project-card.reveal, .skill-card.reveal, .achievement-list li.reveal')
+    ]);
+    const genericReveals = [...reveals].filter((el) => !batchTargets.has(el));
+
+    gsap.set([...heroCopyReveals, ...genericReveals], { opacity: 0, y: 28 });
+    if (heroAside) gsap.set(heroAside, { opacity: 0, x: 32, scale: 0.98 });
+
+    if (heroCopyReveals.length) {
+      gsap.to(heroCopyReveals, {
+        opacity: 1,
+        y: 0,
+        duration: 0.85,
+        stagger: 0.09,
+        ease: 'power3.out',
+        clearProps: 'transform',
+        onComplete: () => heroCopyReveals.forEach((el) => el.classList.add('visible'))
+      });
+    }
+
+    if (heroAside) {
+      gsap.to(heroAside, {
+        opacity: 1,
+        x: 0,
+        scale: 1,
+        duration: 0.95,
+        delay: 0.2,
+        ease: 'power3.out',
+        clearProps: 'transform',
+        onComplete: () => heroAside.classList.add('visible')
+      });
+    }
+
+    // Staggered grid batches (overview, projects, skills, achievements)
+    const setupBatch = (selector, fromVars, stagger = 0.09) => {
+      const items = document.querySelectorAll(selector);
+      if (!items.length) return;
+      gsap.set(items, fromVars);
+      ScrollTrigger.batch(items, {
+        start: 'top 87%',
+        once: true,
+        onEnter: (batch) => {
+          gsap.to(batch, {
+            opacity: 1,
+            x: 0,
+            y: 0,
+            scale: 1,
+            duration: 0.72,
+            stagger,
+            ease: 'power3.out',
+            clearProps: 'transform',
+            onComplete: () => batch.forEach((el) => el.classList.add('visible'))
+          });
+        }
+      });
+    };
+
+    setupBatch('.overview-card.reveal', { opacity: 0, y: 36, scale: 0.97 }, 0.11);
+    setupBatch('.project-card.reveal', { opacity: 0, y: 36, scale: 0.98 }, 0.1);
+    setupBatch('.skill-card.reveal', { opacity: 0, y: 28, scale: 0.97 }, 0.07);
+    setupBatch('.achievement-list li.reveal', { opacity: 0, y: 24 }, 0.1);
+
+    // Remaining individual reveal blocks
+    genericReveals.forEach((el) => {
       gsap.to(el, {
         opacity: 1,
         y: 0,
@@ -127,6 +219,49 @@
         onComplete: () => el.classList.add('visible')
       });
     });
+
+    // Experience metrics count-up (800+, 450+, 6)
+    document.querySelectorAll('.experience-metrics strong').forEach((stat) => {
+      const raw = stat.textContent.trim();
+      const match = raw.match(/^(\d+)(.*)$/);
+      if (!match) return;
+      const target = Number(match[1]);
+      const suffix = match[2] || '';
+      const counter = { val: 0 };
+      gsap.to(counter, {
+        val: target,
+        duration: 1.4,
+        ease: 'power2.out',
+        scrollTrigger: {
+          trigger: stat,
+          start: 'top 88%',
+          once: true
+        },
+        onUpdate: () => {
+          stat.textContent = `${Math.round(counter.val)}${suffix}`;
+        }
+      });
+    });
+
+    // Staggered experience responsibility items
+    const responsibilities = document.querySelectorAll('.responsibility-list li');
+    if (responsibilities.length) {
+      gsap.set(responsibilities, { opacity: 0, x: -16 });
+      ScrollTrigger.batch(responsibilities, {
+        start: 'top 90%',
+        once: true,
+        onEnter: (batch) => {
+          gsap.to(batch, {
+            opacity: 1,
+            x: 0,
+            duration: 0.55,
+            stagger: 0.06,
+            ease: 'power2.out',
+            clearProps: 'transform'
+          });
+        }
+      });
+    }
   } else {
     if (lenis) {
       const raf = (time) => {
@@ -281,9 +416,9 @@
         scaleMobile: 1.0,
         color: 0xe44628,
         backgroundColor: 0xf3efe7,
-        points: 9.0,
-        maxDistance: 21.0,
-        spacing: 18.0,
+        points: 11.0,
+        maxDistance: 23.0,
+        spacing: 16.0,
         showDots: true
       });
       vantaActive = true;
